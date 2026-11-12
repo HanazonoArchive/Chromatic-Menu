@@ -1,4 +1,4 @@
-import { savedProject, normalizeUrl, verifyProject, connect, db, forgetProject, api, isMissingSchema, isDemo, setDemo } from './api.js';
+import { savedProject, normalizeUrl, verifyProject, connect, db, forgetProject, api, isMissingSchema, isDbBusy, isDemo, setDemo } from './api.js';
 import { icon } from './icons.js';
 import { esc, store, todayStr, addDays, fmtDay, fmtTime, recordPcShops, getAllShops, startOfWeek, startOfMonth } from './util.js';
 import { destroyCharts, bindTooltips, hideTooltip, loading } from './views/common.js';
@@ -240,6 +240,39 @@ function showSchemaMissing() {
   root.querySelector('#logout').addEventListener('click', logout);
 }
 
+const DB_BUSY_RETRY_SECS = 15;
+
+// Shown when Supabase's API cannot reach the database (PGRST002 / 503). The
+// user is still signed in, so this is not a login problem: keep trying in the
+// background and open the dashboard as soon as the database answers.
+function showDbBusy(error) {
+  stopRefresh();
+  const code = error && error.code ? ` (${esc(error.code)})` : '';
+  root.innerHTML = authLayout(`
+    <span class="badge warn" style="margin-bottom:16px">${icon('database')}Database not responding</span>
+    <h1>Your database is busy</h1>
+    <p class="lead">You are signed in. Supabase could not read the database just now${code}. This usually clears by itself within a minute or two, for example while the project wakes up or restarts.</p>
+    <div class="alert info" style="margin-bottom:18px">${icon('info')}<div>Trying again in <b id="busyCount">${DB_BUSY_RETRY_SECS}</b> seconds. If it keeps failing, restart the project in Supabase (Project Settings, General) and run <b>diagnose.sql</b> from the setup guide.</div></div>
+    <div class="actions">
+      <button class="btn primary lg" id="busyRetry">${icon('refresh-cw')}Try again now</button>
+      <a class="btn lg" href="setup.html#help">${icon('book-open')}Troubleshooting</a>
+      <button class="btn ghost" id="logout">${icon('log-out')}Log out</button>
+    </div>`);
+
+  const counter = root.querySelector('#busyCount');
+  let left = DB_BUSY_RETRY_SECS;
+  const tick = () => {
+    if (!counter.isConnected) return;
+    left -= 1;
+    if (left <= 0) { enterApp(); return; }
+    counter.textContent = String(left);
+    state.timer = setTimeout(tick, 1000);
+  };
+  state.timer = setTimeout(tick, 1000);
+  root.querySelector('#busyRetry').addEventListener('click', () => { stopRefresh(); enterApp(); });
+  root.querySelector('#logout').addEventListener('click', logout);
+}
+
 async function logout() {
   if (isDemo()) { exitDemo(); return; }
   await db().auth.signOut();
@@ -267,6 +300,7 @@ async function enterApp() {
     initialStatus = await api.pcStatus();
   } catch (e) {
     if (isMissingSchema(e)) { showSchemaMissing(); return; }
+    if (isDbBusy(e)) { showDbBusy(e); return; }
     if (e && (e.code === 'PGRST301' || /JWT/i.test(e.message || ''))) { showLogin('Your session expired. Please sign in again.'); return; }
     showLogin('Could not load data: ' + (e.message || e));
     return;

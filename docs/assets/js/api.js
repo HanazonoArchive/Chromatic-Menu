@@ -59,10 +59,31 @@ export async function forgetProject() {
   client = null;
 }
 
+// PostgREST answers PGRST002 (HTTP 503) when it cannot read the database
+// catalog, e.g. while the project wakes up, restarts or is overloaded. It
+// clears by itself, so these errors are retried instead of shown right away.
+export function isDbBusy(error) {
+  if (!error) return false;
+  const status = Number(error.status);
+  return error.code === 'PGRST002'
+    || status === 503 || status === 502 || status === 504
+    || /schema cache|statement timeout|remaining connection slots/i.test(error.message || '');
+}
+
+const RETRY_DELAYS_MS = [1500, 4000];
+
+async function withRetry(call) {
+  for (let attempt = 0; ; attempt++) {
+    const { data, error, status } = await call();
+    if (!error) return data;
+    if (error && status && !error.status) error.status = status;
+    if (!isDbBusy(error) || attempt >= RETRY_DELAYS_MS.length) throw error;
+    await new Promise(resolve => setTimeout(resolve, RETRY_DELAYS_MS[attempt]));
+  }
+}
+
 async function rpc(name, args) {
-  const { data, error } = await client.rpc(name, args);
-  if (error) throw error;
-  return data || [];
+  return (await withRetry(() => client.rpc(name, args))) || [];
 }
 
 const liveApi = {
@@ -97,16 +118,20 @@ const liveApi = {
   },
 
   async requests(status, limit = 500) {
-    let q = client.from('game_requests').select('*').order('created_at', { ascending: false }).limit(limit);
-    if (status && status !== 'all') q = q.eq('status', status);
-    const { data, error } = await q;
-    if (error) throw error;
+    const data = await withRetry(() => {
+      let q = client.from('game_requests').select('*').order('created_at', { ascending: false }).limit(limit);
+      if (status && status !== 'all') q = q.eq('status', status);
+      return q;
+    });
     return data || [];
   },
 
   async newRequestCount() {
-    const { count, error } = await client.from('game_requests').select('id', { count: 'exact', head: true }).eq('status', 'new');
-    if (error) throw error;
+    const { count, error, status } = await client.from('game_requests').select('id', { count: 'exact', head: true }).eq('status', 'new');
+    if (error) {
+      if (status && !error.status) error.status = status;
+      throw error;
+    }
     return count || 0;
   },
 

@@ -1,5 +1,6 @@
 import { Chart, registerables } from 'https://cdn.jsdelivr.net/npm/chart.js@4.4.4/+esm';
 import { icon } from '../icons.js';
+import { isDbBusy } from '../api.js';
 import { esc, cssVar, getAllShops, getShopForPc } from '../util.js';
 
 Chart.register(...registerables);
@@ -49,6 +50,9 @@ export function withAlpha(hex, alpha) {
 }
 
 export function errorBox(error) {
+  if (isDbBusy(error)) {
+    return `<div class="alert warn">${icon('database')}<div>The database is busy or restarting. This page will try again on its own, or use Refresh in a moment.</div></div>`;
+  }
   return `<div class="alert error">${icon('alert-triangle')}<div>${esc(error.message || String(error))}</div></div>`;
 }
 
