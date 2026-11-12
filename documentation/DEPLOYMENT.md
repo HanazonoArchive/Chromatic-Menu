@@ -217,6 +217,15 @@ C:\Chromatic Menu\data\logs\launcher.log
 ```
 The log file automatically rotates up to 3 files of 1 MB each (`launcher.log`, `launcher.log.1`, `launcher.log.2`). It logs startup events, configuration saves, WMI fallbacks, and launch failures with timestamps.
 
+### Dashboard: "Could not query the database for the schema cache"
+
+This is Supabase error `PGRST002`. Supabase's API layer could not read the database at that moment (the project is waking up, restarting, or overloaded). It is not a wrong password, and it does not depend on how many heartbeats are stored. The dashboard retries on its own and shows a "database is busy" screen while it waits.
+
+If it lasts more than a few minutes:
+1. Supabase > Project Settings > General > restart the project.
+2. Run `docs/supabase/diagnose.sql` in the SQL Editor, one block at a time. It only reads: table size, open connections, long-running queries, locks, the status of the hourly summary and nightly purge jobs, and the most expensive queries.
+3. Check Reports > Database for CPU, memory or disk IO at 100%. A larger compute size is the fix when the project is simply too small.
+
 ### Config File Corruption
 If `config.json` is corrupted (e.g., due to sudden power loss before Deep Freeze freeze):
 1. Chromatic Menu automatically detects JSON parse errors and attempts to restore from `config.json.bak`.

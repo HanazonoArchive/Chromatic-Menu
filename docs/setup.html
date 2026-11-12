@@ -182,6 +182,16 @@
               <div class="answer">The user must exist in Authentication &rsaquo; Users and be confirmed (tick Auto Confirm User when creating it).</div>
             </details>
             <details>
+              <summary><svg class="icon" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></svg>"Could not query the database for the schema cache"</summary>
+              <div class="answer">This message (code <span class="kbd">PGRST002</span>) means Supabase's API could not read your database at that moment, for example while the project wakes up, restarts or is overloaded. Your password and data are fine, and the dashboard keeps trying on its own. If it lasts more than a few minutes:
+                <ol>
+                  <li>In Supabase, open Project Settings &rsaquo; General and restart the project.</li>
+                  <li>Open <a href="supabase/diagnose.sql">diagnose.sql</a>, paste it into the SQL Editor and run its blocks one at a time. It only reads, and shows the table size, open connections, long-running queries, locks and the scheduled jobs.</li>
+                  <li>Check Reports &rsaquo; Database for CPU, memory or disk IO sitting at 100%. On a small plan that is the usual cause, and a larger compute size fixes it.</li>
+                </ol>
+              </div>
+            </details>
+            <details>
               <summary><svg class="icon" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></svg>Request a Game is missing or fails</summary>
               <div class="answer">The button only shows when telemetry is on and a URL and key are set. Each PC can send one request every 5 minutes; titles are limited to 100 characters and details to 500.</div>
             </details>
