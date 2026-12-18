@@ -41,29 +41,70 @@ namespace ChromaticMenu.Shared
             _http = new HttpClient { Timeout = TimeSpan.FromSeconds(15) };
         }
 
-        public Task<SupabaseResult> InsertAsync(string baseUrl, string anonKey, string table, string jsonBody)
+        internal SupabaseRestClient(HttpMessageHandler handler, bool disposeHandler = true)
+        {
+            _http = new HttpClient(handler, disposeHandler) { Timeout = TimeSpan.FromSeconds(15) };
+        }
+
+        public Task<SupabaseResult> InsertAsync(string baseUrl, string apiKey, string table, string jsonBody)
+        {
+            if (TelemetryDefaults.IsSecretKey(apiKey))
+            {
+                return Task.FromResult(new SupabaseResult
+                {
+                    Success = false,
+                    Error = "Secret keys (sb_secret_) must never be used in client requests."
+                });
+            }
+
+            var request = BuildInsertRequest(baseUrl, apiKey, table, jsonBody);
+            return SendAsync(request);
+        }
+
+        public Task<SupabaseResult> CheckConnectionAsync(string baseUrl, string apiKey)
+        {
+            if (TelemetryDefaults.IsSecretKey(apiKey))
+            {
+                return Task.FromResult(new SupabaseResult
+                {
+                    Success = false,
+                    Error = "Secret keys (sb_secret_) must never be used in client requests."
+                });
+            }
+
+            var request = BuildCheckConnectionRequest(baseUrl, apiKey);
+            return SendAsync(request);
+        }
+
+        internal static HttpRequestMessage BuildInsertRequest(string baseUrl, string apiKey, string table, string jsonBody)
         {
             var request = new HttpRequestMessage(HttpMethod.Post, $"{baseUrl}/rest/v1/{table}")
             {
                 Content = new StringContent(jsonBody, Encoding.UTF8, "application/json")
             };
-            AddAuthHeaders(request, anonKey);
-            // The anon role cannot SELECT, so asking PostgREST to return the rows would fail.
+            AddAuthHeaders(request, apiKey);
+            // The publishable/anon role cannot SELECT, so asking PostgREST to return rows would fail.
             request.Headers.Add("Prefer", "return=minimal");
-            return SendAsync(request);
+            return request;
         }
 
-        public Task<SupabaseResult> CheckConnectionAsync(string baseUrl, string anonKey)
+        internal static HttpRequestMessage BuildCheckConnectionRequest(string baseUrl, string apiKey)
         {
             var request = new HttpRequestMessage(HttpMethod.Get, $"{baseUrl}/auth/v1/settings");
-            request.Headers.Add("apikey", anonKey);
-            return SendAsync(request);
+            request.Headers.Add("apikey", apiKey);
+            return request;
         }
 
-        private static void AddAuthHeaders(HttpRequestMessage request, string anonKey)
+        private static void AddAuthHeaders(HttpRequestMessage request, string apiKey)
         {
-            request.Headers.Add("apikey", anonKey);
-            request.Headers.Add("Authorization", "Bearer " + anonKey);
+            request.Headers.Add("apikey", apiKey);
+
+            // Legacy anon keys are JWTs (eyJ...); new sb_publishable_ keys are opaque tokens
+            // and must only be sent in the apikey header (Authorization: Bearer rejects non-JWTs).
+            if (TelemetryDefaults.IsLegacyJwtKey(apiKey))
+            {
+                request.Headers.Add("Authorization", "Bearer " + apiKey);
+            }
         }
 
         private async Task<SupabaseResult> SendAsync(HttpRequestMessage request)

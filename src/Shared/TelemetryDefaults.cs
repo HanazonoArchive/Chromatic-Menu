@@ -41,9 +41,30 @@ namespace ChromaticMenu.Shared
             return string.IsNullOrWhiteSpace(key) ? null : key.Trim();
         }
 
+        public static bool IsSecretKey(string key)
+        {
+            string normalized = NormalizeKey(key);
+            return normalized != null && normalized.StartsWith("sb_secret_", StringComparison.OrdinalIgnoreCase);
+        }
+
+        public static bool IsLegacyJwtKey(string key)
+        {
+            string normalized = NormalizeKey(key);
+            if (normalized == null || !normalized.StartsWith("eyJ", StringComparison.Ordinal))
+            {
+                return false;
+            }
+
+            string[] parts = normalized.Split('.');
+            return parts.Length == 3 && parts[0].Length > 0 && parts[1].Length > 0 && parts[2].Length > 0;
+        }
+
         public static bool IsConfigured(TelemetrySettings settings)
         {
-            return settings != null && NormalizeUrl(settings.SupabaseUrl) != null && NormalizeKey(settings.SupabaseAnonKey) != null;
+            return settings != null
+                && NormalizeUrl(settings.SupabaseUrl) != null
+                && NormalizeKey(settings.SupabaseAnonKey) != null
+                && !IsSecretKey(settings.SupabaseAnonKey);
         }
 
         public static string Truncate(string value, int maxLength, string fallback)

@@ -2790,7 +2790,12 @@ namespace ChromaticMenu.ViewModels
             string key = (TelemetryKeyInput ?? string.Empty).Trim();
             if ((url.Length == 0) != (key.Length == 0))
             {
-                TelemetrySettingsError = "Enter both the Supabase URL and the anon key, or leave both empty.";
+                TelemetrySettingsError = "Enter both the Supabase URL and the publishable/anon key, or leave both empty.";
+                return;
+            }
+            if (TelemetryDefaults.IsSecretKey(key))
+            {
+                TelemetrySettingsError = "Never use an sb_secret_ (secret) key here—it bypasses all security. Use only the sb_publishable_ (or legacy anon) key.";
                 return;
             }
 

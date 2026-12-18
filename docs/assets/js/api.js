@@ -1,4 +1,4 @@
-import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/+esm';
+import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/+esm';
 import { store } from './util.js';
 import { demoApi } from './demo.js';
 
@@ -24,8 +24,11 @@ export function normalizeUrl(url) {
   return String(url || '').trim().replace(/\/+$/, '');
 }
 
-// Confirms the URL and anon key belong to a reachable Supabase project.
+// Confirms the URL and publishable/anon key belong to a reachable Supabase project.
 export async function verifyProject(url, key) {
+  if (/^sb_secret_/i.test(String(key || '').trim())) {
+    return 'Never paste an sb_secret_ (secret) key here. Use the sb_publishable_ (or legacy anon) key.';
+  }
   let res;
   try {
     res = await fetch(`${url}/auth/v1/settings`, { headers: { apikey: key } });
@@ -33,7 +36,7 @@ export async function verifyProject(url, key) {
     return 'Could not reach that URL. Check it is your Supabase project URL.';
   }
   if (res.ok) return null;
-  if (res.status === 401 || res.status === 403) return 'Supabase rejected the key. Use the anon / public key.';
+  if (res.status === 401 || res.status === 403) return 'Supabase rejected the key. Use the publishable / anon key.';
   return `Supabase answered HTTP ${res.status}. Check the project URL.`;
 }
 

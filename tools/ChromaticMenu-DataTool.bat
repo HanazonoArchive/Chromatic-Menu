@@ -10,9 +10,10 @@ rem [2] writes the Supabase project used for telemetry into config.json;
 rem Chromatic Menu has no built-in project.
 
 rem Supabase project offered by [2] Set up Supabase. Press Enter there to use
-rem these, or type different ones. Only ever put the anon/public key here.
+rem these, or type different ones. Only ever put the publishable (or legacy
+rem anon) key here. NEVER put an sb_secret_ or service_role key here.
 set "DEFAULT_SUPABASE_URL=https://iqzssuggmcqburqrpvtr.supabase.co"
-set "DEFAULT_SUPABASE_KEY=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImlxenNzdWdnbWNxYnVycXJwdnRyIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTAyMjYyNzQsImV4cCI6MjEwNTgwMjI3NH0.WPFeMFK4tRpnSksSO3tal9QhY0dBs5UwGVgAUtGIEps"
+set "DEFAULT_SUPABASE_KEY=sb_publishable_CB74ttvzWDvQaeqWtgJ0mA_A-0AqggR"
 
 net session >nul 2>&1
 if errorlevel 1 (
@@ -238,7 +239,7 @@ if "!NEW_URL:~-1!"=="/" set "NEW_URL=!NEW_URL:~0,-1!"
 echo.
 echo Default key : !DEFAULT_SUPABASE_KEY:~0,24!...
 set "NEW_KEY="
-set /p "NEW_KEY=Anon key    : "
+set /p "NEW_KEY=Public key  : "
 if not defined NEW_KEY set "NEW_KEY=%DEFAULT_SUPABASE_KEY%"
 
 if /i not "!NEW_URL:~0,8!"=="https://" (
@@ -246,9 +247,15 @@ if /i not "!NEW_URL:~0,8!"=="https://" (
     echo The URL must start with https:// - nothing was changed.
     goto :Pause
 )
+if /i "!NEW_KEY:~0,10!"=="sb_secret_" (
+    echo.
+    echo ERROR: Never put an sb_secret_ key here - it bypasses all security.
+    echo Use only the sb_publishable_ (or legacy anon) key. Nothing was changed.
+    goto :Pause
+)
 if "!NEW_KEY:~20!"=="" (
     echo.
-    echo That key is too short to be a Supabase anon key - nothing was changed.
+    echo That key is too short to be a Supabase publishable or anon key - nothing was changed.
     goto :Pause
 )
 

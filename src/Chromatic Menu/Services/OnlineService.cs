@@ -72,12 +72,16 @@ namespace ChromaticMenu.Services
             anonKey = TelemetryDefaults.NormalizeKey(anonKey);
             if (url == null || anonKey == null)
             {
-                return "Enter the Supabase project URL and anon key first.";
+                return "Enter the Supabase project URL and publishable/anon key first.";
+            }
+            if (TelemetryDefaults.IsSecretKey(anonKey))
+            {
+                return "Never use an sb_secret_ key here. Use the sb_publishable_ (or legacy anon) key.";
             }
 
             var result = await _client.CheckConnectionAsync(url, anonKey).ConfigureAwait(false);
             if (result.Success) return null;
-            if (result.StatusCode == 401 || result.StatusCode == 403) return "The anon key was rejected by Supabase.";
+            if (result.StatusCode == 401 || result.StatusCode == 403) return "The API key was rejected by Supabase.";
             if (result.StatusCode == 0) return "Could not reach Supabase: " + result.Error;
             return $"Supabase answered HTTP {result.StatusCode}: {result.Error}";
         }

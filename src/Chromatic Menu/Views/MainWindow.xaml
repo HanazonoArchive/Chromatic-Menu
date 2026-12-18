@@ -1675,7 +1675,7 @@
                                             <ColumnDefinition Width="*" />
                                             <ColumnDefinition Width="Auto" />
                                         </Grid.ColumnDefinitions>
-                                        <TextBlock Text="Supabase anon (public) key" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource Brush.TextSecondary}" />
+                                        <TextBlock Text="Supabase publishable / anon (public) key" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource Brush.TextSecondary}" />
                                         <CheckBox x:Name="ShowTelemetryKeyCheckBox" Grid.Column="1" FontSize="11.5" Foreground="{DynamicResource Brush.TextSecondary}">
                                             <TextBlock Text="Show key" />
                                         </CheckBox>
@@ -1691,7 +1691,7 @@
                                                  Foreground="{DynamicResource Brush.TextPrimary}" BorderBrush="{DynamicResource Brush.Border}" BorderThickness="1"
                                                  Visibility="{Binding IsChecked, ElementName=ShowTelemetryKeyCheckBox, Converter={StaticResource BoolToVis}}" />
                                     </Grid>
-                                    <TextBlock Text="Find both in Supabase under Project Settings, API. Never use the service_role key."
+                                    <TextBlock Text="Find both in Supabase under Project Settings, API Keys. Never use the sb_secret_ or service_role key."
                                                FontSize="11.5" Foreground="{DynamicResource Brush.TextSecondary}" TextWrapping="Wrap" Margin="0,0,0,12" />
 
                                     <!-- Interval -->

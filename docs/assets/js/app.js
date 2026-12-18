@@ -138,10 +138,10 @@ function showConnect(message) {
   root.innerHTML = authLayout(`
     ${stepPill(1)}
     <h1>Connect your Supabase project</h1>
-    <p class="lead">Paste the Project URL and anon key from Supabase, Project Settings, API. They are saved in this browser only.</p>
+    <p class="lead">Paste the Project URL and publishable (or legacy anon) key from Supabase, Project Settings, API Keys. They are saved in this browser only.</p>
     <form id="connectForm" novalidate>
       <label class="field"><span>Project URL</span><input class="input" id="url" placeholder="https://your-project.supabase.co" autocomplete="off" spellcheck="false"></label>
-      <label class="field"><span>Anon (public) key</span><input class="input mono" id="key" placeholder="eyJhbGciOi..." autocomplete="off" spellcheck="false"></label>
+      <label class="field"><span>Publishable / anon (public) key</span><input class="input mono" id="key" placeholder="sb_publishable_... or eyJhbGciOi..." autocomplete="off" spellcheck="false"></label>
       <div id="connectMsg">${message ? errorAlert(message) : ''}</div>
       <div class="actions">
         <button class="btn primary lg" type="submit" id="connectBtn">Verify and continue ${icon('arrow-right')}</button>
@@ -163,7 +163,7 @@ function showConnect(message) {
     const msg = form.querySelector('#connectMsg');
     const btn = form.querySelector('#connectBtn');
     if (!/^https?:\/\//i.test(url) || !key) {
-      msg.innerHTML = errorAlert('Enter both the Project URL (starting with https://) and the anon key.');
+      msg.innerHTML = errorAlert('Enter both the Project URL (starting with https://) and the publishable/anon key.');
       return;
     }
     btn.disabled = true;

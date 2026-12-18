@@ -56,7 +56,7 @@
     <main class="steps">
       <div class="callout important">
         <svg class="icon" viewBox="0 0 24 24"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>
-        <div><b>Only ever use the anon / public key.</b>Never paste the <span class="kbd">service_role</span> key into Chromatic Menu, the DataTool, or this dashboard. It bypasses all security.</div>
+        <div><b>Only ever use the publishable / anon key.</b>Never paste an <span class="kbd">sb_secret_</span> or <span class="kbd">service_role</span> key into Chromatic Menu, the DataTool, or this dashboard. It bypasses all security.</div>
       </div>
 
       <section class="card step-card" id="project">
@@ -119,10 +119,10 @@
       <section class="card step-card" id="keys">
         <div class="card-head"><span class="step-n">5</span><h2>Copy the Project URL and anon key</h2><span class="meta">30 sec</span></div>
         <div class="card-body">
-          <p>Open <span class="path"><span>Project Settings</span><span class="sep">&rsaquo;</span><span>API</span></span> (on newer projects: <b>Data API</b> and <b>API Keys</b>).</p>
+          <p>Open <span class="path"><span>Project Settings</span><span class="sep">&rsaquo;</span><span>API Keys</span></span> (or <b>API</b> on older projects).</p>
           <div class="req-list req-list-2">
             <div><b>Project URL</b><span class="kbd">https://abcdefgh.supabase.co</span></div>
-            <div><b>anon / public key</b>A long text starting with <span class="kbd">eyJ</span></div>
+            <div><b>Publishable / anon key</b>Starts with <span class="kbd">sb_publishable_</span> (or legacy <span class="kbd">eyJ</span>)</div>
           </div>
           <p style="margin:0">You need both in step 6 and step 7.</p>
         </div>
@@ -205,8 +205,7 @@
                     <button class="btn sm ghost" id="copyCurl">Copy</button>
                   </div>
                   <pre id="curlText">curl "https://YOUR-PROJECT.supabase.co/rest/v1/heartbeats?select=*&amp;limit=1" \
-  -H "apikey: YOUR-ANON-KEY" \
-  -H "Authorization: Bearer YOUR-ANON-KEY"</pre>
+  -H "apikey: YOUR-PUBLISHABLE-KEY"</pre>
                 </div>
               </div>
             </details>
@@ -245,7 +244,7 @@
       var curlPre = document.getElementById('curlText');
       if (curlBtn && curlPre) {
         curlBtn.addEventListener('click', function () {
-          var textToCopy = 'curl "https://YOUR-PROJECT.supabase.co/rest/v1/heartbeats?select=*&limit=1" -H "apikey: YOUR-ANON-KEY" -H "Authorization: Bearer YOUR-ANON-KEY"';
+          var textToCopy = 'curl "https://YOUR-PROJECT.supabase.co/rest/v1/heartbeats?select=*&limit=1" -H "apikey: YOUR-PUBLISHABLE-KEY"';
           navigator.clipboard.writeText(textToCopy).then(function () {
             curlBtn.textContent = 'Copied';
             setTimeout(function () { curlBtn.textContent = 'Copy'; }, 1500);

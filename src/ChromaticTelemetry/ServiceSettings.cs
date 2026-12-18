@@ -17,7 +17,10 @@ namespace ChromaticTelemetry
         public string MenuName { get; private set; }
         public int IntervalSeconds { get; private set; }
 
-        public bool HasProject => SupabaseUrl != null && SupabaseAnonKey != null;
+        public bool HasProject =>
+            SupabaseUrl != null &&
+            SupabaseAnonKey != null &&
+            !TelemetryDefaults.IsSecretKey(SupabaseAnonKey);
 
         // Heartbeats are only sent on PCs the technician has set up to start
         // the launcher with Windows, with telemetry switched on and a Supabase
