@@ -3,9 +3,35 @@ param (
     [string]$Password
 )
 
-$bytes = [System.Text.Encoding]::UTF8.GetBytes($Password)
-$hasher = [System.Security.Cryptography.SHA256]::Create()
-$hashBytes = $hasher.ComputeHash($bytes)
-$hashString = -join ($hashBytes | ForEach-Object { "{0:x2}" -f $_ })
+if ([string]::IsNullOrWhiteSpace($Password)) {
+    throw "Password cannot be empty or whitespace only."
+}
 
-Write-Output $hashString
+$iterations = 100000
+$salt = New-Object byte[] 16
+$rng = [System.Security.Cryptography.RandomNumberGenerator]::Create()
+try {
+    $rng.GetBytes($salt)
+}
+finally {
+    $rng.Dispose()
+}
+
+$passwordBytes = [System.Text.Encoding]::UTF8.GetBytes($Password)
+$kdf = New-Object System.Security.Cryptography.Rfc2898DeriveBytes(
+    $passwordBytes,
+    $salt,
+    $iterations,
+    [System.Security.Cryptography.HashAlgorithmName]::SHA256
+)
+try {
+    $hashBytes = $kdf.GetBytes(32)
+}
+finally {
+    $kdf.Dispose()
+}
+
+$saltB64 = [Convert]::ToBase64String($salt)
+$hashB64 = [Convert]::ToBase64String($hashBytes)
+
+Write-Output ("pbkdf2-sha256$" + $iterations + "$" + $saltB64 + "$" + $hashB64)

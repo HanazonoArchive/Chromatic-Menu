@@ -1,0 +1,14 @@
+# Build output
+bin/
+obj/
+
+# Visual Studio / IDE
+.vs/
+*.user
+*.suo
+*.sln.docstates
+
+# Test output
+TestResults/
+*.trx
+*.coverage

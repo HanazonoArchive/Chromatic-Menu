@@ -9,6 +9,10 @@ Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "src", "src", "{827E0CD3-B72
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "ChromaticTelemetry", "src\ChromaticTelemetry\ChromaticTelemetry.csproj", "{2EA399CF-062B-4933-BCD6-FC97C6669EF9}"
 EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "tests", "tests", "{9A179D05-1676-4191-AD65-D2D5A0D48738}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "ChromaticMenu.Tests", "tests\ChromaticMenu.Tests\ChromaticMenu.Tests.csproj", "{FE5E223C-D1A8-4DBF-81D8-750648345D31}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -43,11 +47,24 @@ Global
 		{2EA399CF-062B-4933-BCD6-FC97C6669EF9}.Release|x64.Build.0 = Release|Any CPU
 		{2EA399CF-062B-4933-BCD6-FC97C6669EF9}.Release|x86.ActiveCfg = Release|Any CPU
 		{2EA399CF-062B-4933-BCD6-FC97C6669EF9}.Release|x86.Build.0 = Release|Any CPU
+		{FE5E223C-D1A8-4DBF-81D8-750648345D31}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{FE5E223C-D1A8-4DBF-81D8-750648345D31}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{FE5E223C-D1A8-4DBF-81D8-750648345D31}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{FE5E223C-D1A8-4DBF-81D8-750648345D31}.Debug|x64.Build.0 = Debug|Any CPU
+		{FE5E223C-D1A8-4DBF-81D8-750648345D31}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{FE5E223C-D1A8-4DBF-81D8-750648345D31}.Debug|x86.Build.0 = Debug|Any CPU
+		{FE5E223C-D1A8-4DBF-81D8-750648345D31}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{FE5E223C-D1A8-4DBF-81D8-750648345D31}.Release|Any CPU.Build.0 = Release|Any CPU
+		{FE5E223C-D1A8-4DBF-81D8-750648345D31}.Release|x64.ActiveCfg = Release|Any CPU
+		{FE5E223C-D1A8-4DBF-81D8-750648345D31}.Release|x64.Build.0 = Release|Any CPU
+		{FE5E223C-D1A8-4DBF-81D8-750648345D31}.Release|x86.ActiveCfg = Release|Any CPU
+		{FE5E223C-D1A8-4DBF-81D8-750648345D31}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
 	EndGlobalSection
 	GlobalSection(NestedProjects) = preSolution
 		{2EA399CF-062B-4933-BCD6-FC97C6669EF9} = {827E0CD3-B72D-47B6-A68D-7590B98EB39B}
+		{FE5E223C-D1A8-4DBF-81D8-750648345D31} = {9A179D05-1676-4191-AD65-D2D5A0D48738}
 	EndGlobalSection
 EndGlobal

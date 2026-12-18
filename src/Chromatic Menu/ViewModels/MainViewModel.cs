@@ -82,6 +82,8 @@ namespace ChromaticMenu.ViewModels
         private string _newPasswordError = string.Empty;
         private Action _pendingUnlockAction;
 
+        private readonly bool _runBackgroundServices;
+
         public SystemInfoModel SystemInfo { get; } = new SystemInfoModel();
         public ObservableCollection<TechnicalToolModel> TechnicalTools { get; } = new ObservableCollection<TechnicalToolModel>();
         public ObservableCollection<TabModel> Tabs { get; } = new ObservableCollection<TabModel>();
@@ -251,7 +253,10 @@ namespace ChromaticMenu.ViewModels
         public double RootFontSize => 14.0 * _fontScale;
 
         public bool IsDirectoryWritable => _configService.IsDirectoryWritable;
-        public bool MustChangePassword => _configService.Current?.MustChangePassword ?? false;
+        public bool MustChangePassword =>
+            _configService.Current == null ||
+            _configService.Current.MustChangePassword ||
+            _passwordService.IsWeakOrDefaultStoredHash(_configService.Current.PasswordHash);
 
         public ICommand CloseCommand { get; private set; }
 
@@ -496,6 +501,14 @@ namespace ChromaticMenu.ViewModels
             get => _isEditMode;
             set
             {
+                if (value && MustChangePassword)
+                {
+                    _isEditMode = false;
+                    OnPropertyChanged();
+                    ForceMandatoryPasswordChange();
+                    return;
+                }
+
                 if (SetProperty(ref _isEditMode, value))
                 {
                     foreach (var item in AllItems)
@@ -543,7 +556,17 @@ namespace ChromaticMenu.ViewModels
         public bool IsSessionUnlocked
         {
             get => _isSessionUnlocked;
-            set => SetProperty(ref _isSessionUnlocked, value);
+            set
+            {
+                if (value && MustChangePassword)
+                {
+                    _isSessionUnlocked = false;
+                    OnPropertyChanged();
+                    return;
+                }
+
+                SetProperty(ref _isSessionUnlocked, value);
+            }
         }
 
         public string InAppMessage
@@ -909,19 +932,28 @@ namespace ChromaticMenu.ViewModels
         public static Func<List<ProgramItemViewModel>> GetSelectedItems { get; set; }
 
         public MainViewModel()
+            : this(ConfigService.Instance, PasswordService.Instance, true)
         {
-            _configService = ConfigService.Instance;
-            _systemInfoService = SystemInfoService.Instance;
-            _toolLaunchService = ToolLaunchService.Instance;
-            _passwordService = PasswordService.Instance;
-            _launchService = LaunchService.Instance;
-            _startupService = StartupService.Instance;
-            _fontService = FontService.Instance;
-            _exportImportService = ExportImportService.Instance;
-            _deepFreezeService = DeepFreezeService.Instance;
-            _updateService = UpdateService.Instance;
+        }
 
-            _isDeepFreezeInstalled = _deepFreezeService.IsDeepFreezeInstalled();
+        internal MainViewModel(ConfigService configService, PasswordService passwordService, bool runBackgroundServices = false)
+        {
+            _configService = configService ?? throw new ArgumentNullException(nameof(configService));
+            _passwordService = passwordService ?? throw new ArgumentNullException(nameof(passwordService));
+            _runBackgroundServices = runBackgroundServices;
+
+            if (_runBackgroundServices)
+            {
+                _systemInfoService = SystemInfoService.Instance;
+                _toolLaunchService = ToolLaunchService.Instance;
+                _launchService = LaunchService.Instance;
+                _startupService = StartupService.Instance;
+                _fontService = FontService.Instance;
+                _exportImportService = ExportImportService.Instance;
+                _deepFreezeService = DeepFreezeService.Instance;
+                _updateService = UpdateService.Instance;
+                _isDeepFreezeInstalled = _deepFreezeService.IsDeepFreezeInstalled();
+            }
 
             CheckForUpdatesCommand = new RelayCommand(async () => await CheckForUpdatesAsync());
             ApplyUpdateCommand = new RelayCommand(async () => await ApplyUpdateAsync());
@@ -1251,25 +1283,33 @@ namespace ChromaticMenu.ViewModels
             try
             {
                 LoadConfig();
-                LoadTools();
-                LoadItems();
+                if (_runBackgroundServices)
+                {
+                    LoadTools();
+                    LoadItems();
+                }
             }
             finally
             {
                 _isLoadingConfig = false;
             }
-            StartSystemInfoMonitoring();
 
-            var reporter = TelemetryReporterService.Instance;
-            reporter.UpdateMenuItems(_configService.Current?.Items ?? new List<ProgramItem>());
-            reporter.Start();
-            // The service may have started before this user logged in; make sure it
-            // has the current Start with Windows and telemetry state.
-            reporter.RequestReload();
+            if (_runBackgroundServices)
+            {
+                StartSystemInfoMonitoring();
+
+                var reporter = TelemetryReporterService.Instance;
+                reporter.UpdateMenuItems(_configService.Current?.Items ?? new List<ProgramItem>());
+                reporter.Start();
+                // The service may have started before this user logged in; make sure it
+                // has the current Start with Windows and telemetry state.
+                reporter.RequestReload();
+            }
         }
 
         private void LoadTools()
         {
+            if (_toolLaunchService == null) return;
             TechnicalTools.Clear();
             foreach (var tool in _toolLaunchService.GetDefaultTools())
             {
@@ -1288,24 +1328,38 @@ namespace ChromaticMenu.ViewModels
             _isLoadingConfig = true;
             try
             {
+                IsSessionUnlocked = false;
+                IsEditMode = false;
+
                 var config = _configService.Load();
 
                 ShopName = config.Branding?.ShopName ?? "PisoNet";
                 ShopLogoPath = config.Branding?.Logo;
-                LoadShopLogo(ShopLogoPath);
+                if (_runBackgroundServices)
+                {
+                    LoadShopLogo(ShopLogoPath);
+                }
 
                 IsDarkMode = (config.Appearance?.Theme ?? "dark").Equals("dark", StringComparison.OrdinalIgnoreCase);
                 IconSize = config.Appearance?.IconSize > 0 ? config.Appearance.IconSize : 96;
 
-                _startWithWindows = _startupService.IsRunAtStartup();
-                OnPropertyChanged(nameof(StartWithWindows));
-
-                // The service cannot read this user's HKCU Run key, so it relies on
-                // config.startWithWindows; keep it matching the real registry state.
-                if (config.StartWithWindows != _startWithWindows)
+                if (_runBackgroundServices && _startupService != null)
                 {
-                    config.StartWithWindows = _startWithWindows;
-                    _configService.Save(config);
+                    _startWithWindows = _startupService.IsRunAtStartup();
+                    OnPropertyChanged(nameof(StartWithWindows));
+
+                    // The service cannot read this user's HKCU Run key, so it relies on
+                    // config.startWithWindows; keep it matching the real registry state.
+                    if (config.StartWithWindows != _startWithWindows)
+                    {
+                        config.StartWithWindows = _startWithWindows;
+                        _configService.Save(config);
+                    }
+                }
+                else
+                {
+                    _startWithWindows = config.StartWithWindows;
+                    OnPropertyChanged(nameof(StartWithWindows));
                 }
 
                 LoadTelemetryInputs(config.Telemetry);
@@ -1345,18 +1399,22 @@ namespace ChromaticMenu.ViewModels
 
                 // Wallpaper
                 WallpaperPath = config.Branding?.Wallpaper;
-                LoadWallpaper(WallpaperPath);
+                if (_runBackgroundServices)
+                {
+                    LoadWallpaper(WallpaperPath);
+                }
 
                 // Apply live appearance tokens
                 ApplyAppearance(config.Appearance);
 
-                CloseCommand = new RelayCommand(() => System.Windows.Application.Current.MainWindow?.Close());
+                CloseCommand = new RelayCommand(() => System.Windows.Application.Current?.MainWindow?.Close());
 
-                // First-time setup per user request: ask for new password immediately before everything else
-                if (config.MustChangePassword)
+                OnPropertyChanged(nameof(MustChangePassword));
+
+                // First-time setup or weak/unset password: require setting a new password immediately
+                if (MustChangePassword)
                 {
-                    ModalTitle = "First-Time Setup: Set Administrator Password";
-                    CurrentDialog = DialogType.ChangePassword;
+                    ForceMandatoryPasswordChange();
                 }
             }
             finally
@@ -1550,8 +1608,34 @@ namespace ChromaticMenu.ViewModels
 
         #region Password & Unlock Flow
 
+        private void ForceMandatoryPasswordChange(string title = "First-Time Setup: Set Administrator Password")
+        {
+            IsSessionUnlocked = false;
+            if (_isEditMode)
+            {
+                _isEditMode = false;
+                OnPropertyChanged(nameof(IsEditMode));
+            }
+            if (_configService.Current != null && !_configService.Current.MustChangePassword)
+            {
+                _configService.Current.MustChangePassword = true;
+            }
+            OnPropertyChanged(nameof(MustChangePassword));
+            NewPasswordError = string.Empty;
+            ModalTitle = title;
+            CurrentDialog = DialogType.ChangePassword;
+            OnFocusNewPasswordInput?.Invoke();
+        }
+
         public void RequestUnlock(Action onUnlocked)
         {
+            if (MustChangePassword)
+            {
+                _pendingUnlockAction = onUnlocked;
+                ForceMandatoryPasswordChange();
+                return;
+            }
+
             if (IsSessionUnlocked)
             {
                 onUnlocked?.Invoke();
@@ -1568,31 +1652,45 @@ namespace ChromaticMenu.ViewModels
         public void ProcessPassword(string password)
         {
             var config = _configService.Current;
-            string storedHash = config?.PasswordHash ?? PasswordService.DefaultPasswordHash;
+            string storedHash = config?.PasswordHash;
+
+            if (MustChangePassword && string.IsNullOrWhiteSpace(storedHash) && !_passwordService.IsRecoveryPassword(password))
+            {
+                ForceMandatoryPasswordChange("Change Password Required");
+                return;
+            }
 
             if (_passwordService.VerifyPassword(password, storedHash))
             {
                 PasswordError = string.Empty;
 
-                // SPEC section 8: Default password is admin. On first successful unlock the user must set a new password before continuing.
-                bool isDefaultAdmin = string.Equals(_passwordService.ComputeHash(password), PasswordService.DefaultPasswordHash, StringComparison.OrdinalIgnoreCase);
-                bool mustChange = (config != null && config.MustChangePassword) || isDefaultAdmin;
+                bool isRecovery = _passwordService.IsRecoveryPassword(password);
+                bool isWeakOrDefault = _passwordService.IsDisallowedPassword(password)
+                    || _passwordService.IsWeakOrDefaultStoredHash(storedHash);
 
-                if (mustChange)
+                if (MustChangePassword || isRecovery || isWeakOrDefault)
                 {
-                    NewPasswordError = string.Empty;
-                    ModalTitle = "Change Password Required";
-                    CurrentDialog = DialogType.ChangePassword;
-                    OnFocusNewPasswordInput?.Invoke();
+                    if (config != null && !config.MustChangePassword)
+                    {
+                        config.MustChangePassword = true;
+                        _configService.Save(config);
+                    }
+                    ForceMandatoryPasswordChange("Change Password Required");
+                    return;
                 }
-                else
+
+                if (config != null && _passwordService.NeedsRehash(storedHash))
                 {
-                    IsSessionUnlocked = true;
-                    var action = _pendingUnlockAction;
-                    _pendingUnlockAction = null;
-                    CloseModal();
-                    action?.Invoke();
+                    config.PasswordHash = _passwordService.ComputeHash(password);
+                    _configService.Save(config);
+                    LoggerService.Instance.Info("Upgraded administrator password hash to PBKDF2.");
                 }
+
+                IsSessionUnlocked = true;
+                var action = _pendingUnlockAction;
+                _pendingUnlockAction = null;
+                CloseModal();
+                action?.Invoke();
             }
             else
             {
@@ -1602,32 +1700,26 @@ namespace ChromaticMenu.ViewModels
 
         public void ProcessNewPassword(string newPassword, string confirmPassword)
         {
-            if (string.IsNullOrEmpty(newPassword))
+            if (!_passwordService.ValidateNewPassword(newPassword, confirmPassword, out string validationError))
             {
-                NewPasswordError = "Password cannot be empty.";
+                NewPasswordError = validationError;
                 return;
             }
 
-            if (newPassword.Length < 4)
-            {
-                NewPasswordError = "Password must be at least 4 characters.";
-                return;
-            }
-
-            if (!string.Equals(newPassword, confirmPassword, StringComparison.Ordinal))
-            {
-                NewPasswordError = "Passwords do not match.";
-                return;
-            }
-
-            // Save new password hash atomically
+            // Save new salted PBKDF2 password hash atomically
             string newHash = _passwordService.ComputeHash(newPassword);
             if (_configService.Current != null)
             {
+                string previousHash = _configService.Current.PasswordHash;
+                bool previousMustChange = _configService.Current.MustChangePassword;
+
                 _configService.Current.PasswordHash = newHash;
                 _configService.Current.MustChangePassword = false;
                 if (!_configService.Save(_configService.Current))
                 {
+                    _configService.Current.PasswordHash = previousHash;
+                    _configService.Current.MustChangePassword = previousMustChange;
+                    OnPropertyChanged(nameof(MustChangePassword));
                     NewPasswordError = "Failed to save administrator password to disk. Please verify file permissions.";
                     return;
                 }
@@ -1644,6 +1736,12 @@ namespace ChromaticMenu.ViewModels
 
         public void OpenSettings(int pageIndex)
         {
+            if (MustChangePassword)
+            {
+                ForceMandatoryPasswordChange();
+                return;
+            }
+
             SettingsPageIndex = Math.Max(0, Math.Min(TelemetrySettingsPage, pageIndex));
             ModalTitle = "Settings";
             CurrentDialog = DialogType.SettingsHost;
@@ -1651,9 +1749,16 @@ namespace ChromaticMenu.ViewModels
 
         public void CloseModal()
         {
-            if (_configService.Current != null && _configService.Current.MustChangePassword && CurrentDialog == DialogType.ChangePassword)
+            if (MustChangePassword)
             {
-                NewPasswordError = "You must set an administrator password before continuing.";
+                if (CurrentDialog != DialogType.ChangePassword)
+                {
+                    ForceMandatoryPasswordChange();
+                }
+                else
+                {
+                    NewPasswordError = "You must set an administrator password before continuing.";
+                }
                 return;
             }
 
@@ -1995,29 +2100,32 @@ namespace ChromaticMenu.ViewModels
 
         private void ApplyTheme(bool darkMode)
         {
-            string themeUri = darkMode ? "Resources/Themes/DarkTheme.xaml" : "Resources/Themes/LightTheme.xaml";
-            var newTheme = new ResourceDictionary { Source = new Uri(themeUri, UriKind.Relative) };
-
-            var appResources = Application.Current.Resources;
-            ResourceDictionary oldTheme = null;
-            foreach (var dict in appResources.MergedDictionaries)
+            var appResources = Application.Current?.Resources;
+            if (appResources != null)
             {
-                if (dict.Source != null &&
-                    (dict.Source.OriginalString.Contains("DarkTheme.xaml") ||
-                     dict.Source.OriginalString.Contains("LightTheme.xaml")))
+                string themeUri = darkMode ? "Resources/Themes/DarkTheme.xaml" : "Resources/Themes/LightTheme.xaml";
+                var newTheme = new ResourceDictionary { Source = new Uri(themeUri, UriKind.Relative) };
+
+                ResourceDictionary oldTheme = null;
+                foreach (var dict in appResources.MergedDictionaries)
                 {
-                    oldTheme = dict;
-                    break;
+                    if (dict.Source != null &&
+                        (dict.Source.OriginalString.Contains("DarkTheme.xaml") ||
+                         dict.Source.OriginalString.Contains("LightTheme.xaml")))
+                    {
+                        oldTheme = dict;
+                        break;
+                    }
                 }
+
+                if (oldTheme != null)
+                {
+                    appResources.MergedDictionaries.Remove(oldTheme);
+                }
+                appResources.MergedDictionaries.Insert(0, newTheme);
             }
 
-            if (oldTheme != null)
-            {
-                appResources.MergedDictionaries.Remove(oldTheme);
-            }
-            appResources.MergedDictionaries.Insert(0, newTheme);
-
-            if (_configService.Current != null && _configService.Current.Appearance != null)
+            if (!_isLoadingConfig && _configService.Current != null && _configService.Current.Appearance != null)
             {
                 _configService.Current.Appearance.Theme = darkMode ? "dark" : "light";
                 _configService.Save(_configService.Current);
@@ -2457,21 +2565,9 @@ namespace ChromaticMenu.ViewModels
             SecurityError = null;
             SecuritySuccess = null;
 
-            if (string.IsNullOrEmpty(newPassword))
+            if (!_passwordService.ValidateNewPassword(newPassword, confirmPassword, out string validationError))
             {
-                SecurityError = "New password cannot be empty.";
-                return;
-            }
-
-            if (newPassword.Length < 4)
-            {
-                SecurityError = "New password must be at least 4 characters.";
-                return;
-            }
-
-            if (!string.Equals(newPassword, confirmPassword, StringComparison.Ordinal))
-            {
-                SecurityError = "New passwords do not match.";
+                SecurityError = validationError;
                 return;
             }
 
@@ -2479,13 +2575,20 @@ namespace ChromaticMenu.ViewModels
             string newHash = _passwordService.ComputeHash(newPassword);
             if (config != null)
             {
+                string previousHash = config.PasswordHash;
+                bool previousMustChange = config.MustChangePassword;
+
                 config.PasswordHash = newHash;
                 config.MustChangePassword = false;
                 if (!_configService.Save(config))
                 {
+                    config.PasswordHash = previousHash;
+                    config.MustChangePassword = previousMustChange;
+                    OnPropertyChanged(nameof(MustChangePassword));
                     SecurityError = "Failed to save password change to disk. Please verify file permissions.";
                     return;
                 }
+                OnPropertyChanged(nameof(MustChangePassword));
                 LoggerService.Instance.Info("Administrator password updated via Settings.");
             }
 
@@ -2743,6 +2846,12 @@ namespace ChromaticMenu.ViewModels
 
         private void OpenRequestGameDialog()
         {
+            if (MustChangePassword)
+            {
+                ForceMandatoryPasswordChange();
+                return;
+            }
+
             var remaining = OnlineService.Instance.GameRequestCooldownRemaining;
             if (remaining > TimeSpan.Zero)
             {

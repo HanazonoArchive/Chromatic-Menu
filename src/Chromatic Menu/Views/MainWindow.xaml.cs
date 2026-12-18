@@ -158,8 +158,8 @@ namespace ChromaticMenu.Views
             {
                 if (e.Key == Key.Escape)
                 {
-                    // If mandatory first-time password change is required, do not allow cancelling with Esc
-                    if (_viewModel.MustChangePassword && _viewModel.IsChangePasswordDialogVisible)
+                    // Never allow cancelling with Esc while a password change is required
+                    if (_viewModel.MustChangePassword)
                     {
                         e.Handled = true;
                         return;

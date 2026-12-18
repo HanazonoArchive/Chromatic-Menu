@@ -60,7 +60,7 @@ namespace ChromaticMenu.Models
         public int Version { get; set; } = CurrentVersion;
 
         [JsonProperty("passwordHash")]
-        public string PasswordHash { get; set; } = "8c6976e5b5410415bde908bd4dee15dfb167a9c873fc4bb8a81f6f2ab448a918"; // default "admin"
+        public string PasswordHash { get; set; } = string.Empty;
 
         [JsonProperty("mustChangePassword")]
         public bool MustChangePassword { get; set; } = true;

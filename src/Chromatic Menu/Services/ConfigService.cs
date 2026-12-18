@@ -12,6 +12,7 @@ namespace ChromaticMenu.Services
         private static ConfigService _instance;
         public static ConfigService Instance => _instance ?? (_instance = new ConfigService());
 
+        private readonly bool _allowFallbackToLocalAppData = true;
         private string _dataDirectory;
         private string _configPath;
         private string _backupConfigPath;
@@ -29,6 +30,7 @@ namespace ChromaticMenu.Services
         public ConfigService()
         {
             _instance = this;
+            _allowFallbackToLocalAppData = true;
             string baseDir = AppDomain.CurrentDomain.BaseDirectory;
             try
             {
@@ -42,6 +44,18 @@ namespace ChromaticMenu.Services
 
             InitPaths(baseDir);
             CheckDirectoryWritable(baseDir);
+        }
+
+        public ConfigService(string baseDirectory, bool allowFallbackToLocalAppData = false)
+        {
+            if (string.IsNullOrWhiteSpace(baseDirectory))
+            {
+                throw new ArgumentException("Base directory cannot be empty.", nameof(baseDirectory));
+            }
+
+            _allowFallbackToLocalAppData = allowFallbackToLocalAppData;
+            InitPaths(baseDirectory);
+            CheckDirectoryWritable(baseDirectory);
         }
 
         private void InitPaths(string baseDir)
@@ -81,6 +95,12 @@ namespace ChromaticMenu.Services
             catch (Exception ex)
             {
                 LoggerService.Instance.Warn("Primary data directory is not writable (" + _dataDirectory + "): " + ex.Message);
+
+                if (!_allowFallbackToLocalAppData)
+                {
+                    IsDirectoryWritable = false;
+                    return;
+                }
 
                 // Fallback to LocalAppData so user configurations and assets are always writable
                 try
@@ -156,7 +176,7 @@ namespace ChromaticMenu.Services
                         if (loaded != null)
                         {
                             Current = loaded;
-                            if (Migrate(Current))
+                            if (NormalizeAndMigrate(Current))
                             {
                                 Save(Current);
                             }
@@ -181,7 +201,7 @@ namespace ChromaticMenu.Services
                         {
                             LoggerService.Instance.Info("Restoring config from config.json.bak.");
                             Current = backupConfig;
-                            Migrate(Current);
+                            NormalizeAndMigrate(Current);
                             Save(Current);
                             return Current;
                         }
@@ -306,9 +326,51 @@ namespace ChromaticMenu.Services
             }
         }
 
+        internal static bool NormalizeAndMigrate(AppConfig config)
+        {
+            if (config == null) return false;
+
+            bool changed = false;
+
+            if (config.Branding == null)
+            {
+                config.Branding = new BrandingConfig();
+                changed = true;
+            }
+            if (config.Appearance == null)
+            {
+                config.Appearance = new AppearanceConfig();
+                changed = true;
+            }
+            if (config.Tabs == null)
+            {
+                config.Tabs = AppConfig.CreateDefault().Tabs;
+                changed = true;
+            }
+            if (config.Items == null)
+            {
+                config.Items = new System.Collections.Generic.List<ProgramItem>();
+                changed = true;
+            }
+
+            if (!config.MustChangePassword && PasswordService.Instance.IsWeakOrDefaultStoredHash(config.PasswordHash))
+            {
+                config.MustChangePassword = true;
+                changed = true;
+                LoggerService.Instance.Warn("Stored password hash is missing, invalid, or uses a weak default; forcing password change.");
+            }
+
+            if (Migrate(config))
+            {
+                changed = true;
+            }
+
+            return changed;
+        }
+
         // Only ever adds what an older config lacks; existing tabs, items,
         // branding, appearance and password are left exactly as they were.
-        private static bool Migrate(AppConfig config)
+        internal static bool Migrate(AppConfig config)
         {
             if (config.Version >= AppConfig.CurrentVersion && config.Telemetry != null)
             {
